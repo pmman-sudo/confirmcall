@@ -540,6 +540,12 @@ st.write(
     "ConfirmCall to process them."
 )
 
+if not PUBLIC_DEMO and DRY_RUN:
+    st.caption(
+        "Reset is disabled in connected-calendar dry-run mode "
+        "because it would modify real Google Calendar events."
+    )
+
 
 reset_col, run_col = st.columns(2)
 
@@ -552,6 +558,7 @@ with reset_col:
     if st.button(
         "🔄 Reset Demo",
         width="stretch",
+        disabled=not PUBLIC_DEMO and DRY_RUN,
     ):
 
         with st.spinner(

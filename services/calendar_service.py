@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+﻿from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from google.auth.transport.requests import Request
@@ -69,6 +69,43 @@ def get_upcoming_events(hours=48):
     )
 
     return response.get("items", [])
+
+
+CONFIRMCALL_METADATA_KEYS = {
+    "CONFIRMCALL",
+    "CUSTOMER_NAME",
+    "CUSTOMER_PHONE",
+    "SERVICE",
+    "STATUS",
+    "REQUESTED_TIME",
+    "CALL_ID",
+}
+
+
+def _merge_confirmcall_metadata(existing_description, new_metadata_lines):
+    """Update ConfirmCall metadata without deleting unrelated event details."""
+
+    preserved_lines = []
+
+    for line in (existing_description or "").splitlines():
+        if "=" in line:
+            key = line.split("=", 1)[0].strip().upper()
+
+            if key in CONFIRMCALL_METADATA_KEYS:
+                continue
+
+        preserved_lines.append(line)
+
+    new_lines = [
+        line
+        for line in new_metadata_lines
+        if line.split("=", 1)[0].strip().upper()
+        in CONFIRMCALL_METADATA_KEYS
+    ]
+
+    merged_lines = preserved_lines + new_lines
+
+    return "\n".join(merged_lines).strip()
 
 
 def parse_event_metadata(description):
@@ -158,12 +195,12 @@ def get_confirmcall_appointments(hours=48):
     return appointments
 
 STATUS_PREFIXES = {
-    AppointmentStatus.PENDING: "⏳",
-    AppointmentStatus.CONFIRMED: "✅",
-    AppointmentStatus.CANCELLED: "❌",
-    AppointmentStatus.RESCHEDULE_REQUESTED: "🟡",
-    AppointmentStatus.NO_ANSWER: "⚪",
-    AppointmentStatus.NEEDS_HUMAN: "🔴",
+    AppointmentStatus.PENDING: "\u23f3",
+    AppointmentStatus.CONFIRMED: "\u2705",
+    AppointmentStatus.CANCELLED: "\u274c",
+    AppointmentStatus.RESCHEDULE_REQUESTED: "\U0001f7e1",
+    AppointmentStatus.NO_ANSWER: "\u26aa",
+    AppointmentStatus.NEEDS_HUMAN: "\U0001f534",
 }
 
 
@@ -181,7 +218,7 @@ def update_calendar_event(appointment: Appointment):
 
     prefix = STATUS_PREFIXES.get(
         appointment.status,
-        "🔴",
+        "\U0001f534",
     )
 
     original_summary = event.get(
@@ -215,7 +252,10 @@ def update_calendar_event(appointment: Appointment):
             f"CALL_ID={appointment.call_id}"
         )
 
-    event["description"] = "\n".join(metadata_lines)
+    event["description"] = _merge_confirmcall_metadata(
+        event.get("description", ""),
+        metadata_lines,
+    )
 
     updated_event = (
         service.events()
@@ -272,14 +312,17 @@ def reset_demo_appointments(hours=48):
 
         event["summary"] = summary
 
-        event["description"] = "\n".join(
-            [
-                "CONFIRMCALL=true",
-                f"CUSTOMER_NAME={appointment.customer_name}",
-                f"CUSTOMER_PHONE={appointment.customer_phone}",
-                f"SERVICE={appointment.service_name}",
-                "STATUS=pending",
-            ]
+        reset_metadata_lines = [
+            "CONFIRMCALL=true",
+            f"CUSTOMER_NAME={appointment.customer_name}",
+            f"CUSTOMER_PHONE={appointment.customer_phone}",
+            f"SERVICE={appointment.service_name}",
+            "STATUS=pending",
+        ]
+
+        event["description"] = _merge_confirmcall_metadata(
+            event.get("description", ""),
+            reset_metadata_lines,
         )
 
         (

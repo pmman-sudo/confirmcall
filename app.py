@@ -1,4 +1,4 @@
-from zoneinfo import ZoneInfo
+﻿from zoneinfo import ZoneInfo
 
 from models.appointment import AppointmentStatus
 
@@ -115,14 +115,18 @@ def process_appointment(appointment):
             result,
         )
 
-        update_calendar_event(
-            updated
-        )
+        if DRY_RUN:
+            print(
+                "DRY RUN: simulated result only; "
+                "Calendar writeback skipped."
+            )
+        else:
+            update_calendar_event(updated)
 
-        print(
-            f"Calendar updated: "
-            f"{updated.status.value}"
-        )
+            print(
+                f"Calendar updated: "
+                f"{updated.status.value}"
+            )
 
         return {
             "success": True,
@@ -130,6 +134,7 @@ def process_appointment(appointment):
             "status": updated.status.value,
             "call_id": updated.call_id,
         }
+
 
     except Exception as exc:
 
@@ -142,20 +147,24 @@ def process_appointment(appointment):
             AppointmentStatus.NEEDS_HUMAN
         )
 
-        try:
-            update_calendar_event(
-                appointment
-            )
-
+        if DRY_RUN:
             print(
-                "Appointment marked for human review."
+                "DRY RUN: Calendar writeback skipped "
+                "after processing error."
             )
+        else:
+            try:
+                update_calendar_event(appointment)
 
-        except Exception as calendar_exc:
-            print(
-                "WARNING: Could not update Calendar "
-                f"after failure: {calendar_exc}"
-            )
+                print(
+                    "Appointment marked for human review."
+                )
+
+            except Exception as calendar_exc:
+                print(
+                    "WARNING: Could not update Calendar "
+                    f"after failure: {calendar_exc}"
+                )
 
         return {
             "success": False,
@@ -165,6 +174,7 @@ def process_appointment(appointment):
             ),
             "error": str(exc),
         }
+
 
 def main():
     print()
@@ -233,4 +243,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
+
